@@ -12,7 +12,7 @@
 //|  to broker server time with the DST rules of the market's zone.  |
 //+------------------------------------------------------------------+
 #property copyright "Built from user-approved spec v1.1"
-#property version   "1.21"
+#property version   "1.22"
 #property description "Multi-market intraday portfolio: market presets, account-wide prop floor/target guard, CSV trade log"
 
 #include <Trade\Trade.mqh>
@@ -300,6 +300,7 @@ double   g_initBal = 0;
 double   g_hwm     = 0;      // LIVE: highest equity seen (trailing drawdown)
 bool     g_halted  = false;
 string   g_gv      = "";
+datetime g_gvTouch = 0;     // last keep-alive read of the saved state
 
 datetime g_cur30 = 0, g_cur1 = 0, g_cur15s3 = 0, g_cur15s4 = 0, g_cur5 = 0;
 
@@ -915,7 +916,23 @@ void SetHalt(string why)
   {
    g_halted = true;
    GlobalVariableSet(g_gv + "halt", 1);
+   GlobalVariablesFlush();   // write to disk now, so a crash can't lose the halt
    Print("*** EA HALTED: ", why, " ***  (set InpResetHalt=true to clear)");
+  }
+
+// MT5 deletes global variables that haven't been accessed for 4 weeks.
+// Reading them counts as access, so read the saved state once an hour.
+// (Read only: rewriting could undo a reset made from another chart.)
+void KeepStateAlive()
+  {
+   datetime t = TimeLocal();
+   if(g_gvTouch > 0 && t >= g_gvTouch && t - g_gvTouch < 3600)
+      return;
+   g_gvTouch = t;
+   string names[3] = {"initbal", "halt", "hwm"};
+   for(int i = 0; i < 3; i++)
+      if(GlobalVariableCheck(g_gv + names[i]))
+         GlobalVariableGet(g_gv + names[i]);
   }
 
 void CheckGuards()
@@ -1990,6 +2007,7 @@ void OnTick()
    for(int k = 0; k < NSTRAT; k++)
       CheckClosed(k);
 
+   KeepStateAlive();
    CheckGuards();
    if(g_halted)
       return;

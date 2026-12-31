@@ -12,7 +12,7 @@
 //|  to broker server time with the DST rules of the market's zone.  |
 //+------------------------------------------------------------------+
 #property copyright "Built from user-approved spec v1.1"
-#property version   "1.22"
+#property version   "1.23"
 #property description "Multi-market intraday portfolio: market presets, account-wide prop floor/target guard, CSV trade log"
 
 #include <Trade\Trade.mqh>
@@ -300,6 +300,7 @@ double   g_initBal = 0;
 double   g_hwm     = 0;      // LIVE: highest equity seen (trailing drawdown)
 bool     g_halted  = false;
 string   g_gv      = "";
+bool     g_logDue  = false;  // a trade closed: rewrite the CSV logs
 datetime g_gvTouch = 0;     // last keep-alive read of the saved state
 
 datetime g_cur30 = 0, g_cur1 = 0, g_cur15s3 = 0, g_cur15s4 = 0, g_cur5 = 0;
@@ -873,6 +874,7 @@ void CheckClosed(int k)
       g_st[k].consecLosses = 0;
    Log(k, StringFormat("closed P/L %.2f  (losses today %d, consecutive %d)", pl, g_st[k].losses, g_st[k].consecLosses));
    g_st[k].trackedPosId = 0;
+   g_logDue = true;
   }
 
 //+------------------------------------------------------------------+
@@ -2006,6 +2008,17 @@ void OnTick()
 
    for(int k = 0; k < NSTRAT; k++)
       CheckClosed(k);
+
+   // Save the logs after every closed trade (the tester writes them once, at the end)
+   if(g_logDue)
+     {
+      g_logDue = false;
+      if(!MQLInfoInteger(MQL_TESTER))
+        {
+         WriteTradeLog();
+         WriteADRLog();
+        }
+     }
 
    KeepStateAlive();
    CheckGuards();

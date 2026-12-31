@@ -67,6 +67,8 @@ Each run writes to the **common** files folder (`%APPDATA%\MetaQuotes\Terminal\C
 
 **Send me:** the CSV files, plus a screenshot of each run's Backtest summary. Start with the four `_base` runs. We'll compare them with the MultiCharts figures before running the variants.
 
+On a live or demo chart, the EA rewrites these files after every closed trade (v1.23) and when it stops. Earlier versions wrote them only when the EA stopped or reloaded.
+
 The journal prints every signal and every skipped trade (`SKIP: spread…`, `SKIP: stops too close…`). If a strategy trades much less than expected, search the journal for `SKIP`.
 
 ## Step 3: Monte Carlo
